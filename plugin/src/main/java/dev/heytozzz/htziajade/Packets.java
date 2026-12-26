@@ -10,9 +10,10 @@ import java.util.UUID;
 /** Formato de red. Debe coincidir con BridgeData del mod. */
 final class Packets {
     static final String CHANNEL = "htziajade:data";
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final int BLOCKS = 0;
     private static final int ENTITY = 1;
+    private static final int CROPS = 2;
     private static final int CHUNK_BYTES = 20_000;
 
     private Packets() {}
@@ -38,6 +39,14 @@ final class Packets {
 
     /** Divide las entradas en varios mensajes; el primero limpia la caché. */
     static List<byte[]> blocks(List<byte[]> entries) {
+        return split(BLOCKS, entries);
+    }
+
+    static List<byte[]> crops(List<byte[]> entries) {
+        return split(CROPS, entries);
+    }
+
+    private static List<byte[]> split(int type, List<byte[]> entries) {
         List<byte[]> messages = new ArrayList<>();
         int from = 0;
         do {
@@ -50,7 +59,7 @@ final class Packets {
             List<byte[]> part = entries.subList(from, to);
             messages.add(bytes(out -> {
                 out.writeByte(VERSION);
-                out.writeByte(BLOCKS);
+                out.writeByte(type);
                 out.writeBoolean(reset);
                 out.writeInt(part.size());
                 for (byte[] e : part) out.write(e);
@@ -60,8 +69,8 @@ final class Packets {
         return messages;
     }
 
-    /** appearance es null en los mobs; en los muebles lleva el item del icono. */
-    static byte[] entity(UUID id, String name, String label, byte[] appearance) {
+    /** appearance es el item del icono, o null si no tiene; parts, los IDs de red de su modelo. */
+    static byte[] entity(UUID id, String name, String label, boolean furniture, byte[] appearance, int[] parts) {
         return bytes(out -> {
             out.writeByte(VERSION);
             out.writeByte(ENTITY);
@@ -69,8 +78,11 @@ final class Packets {
             out.writeLong(id.getLeastSignificantBits());
             out.writeUTF(name);
             out.writeUTF(label);
+            out.writeBoolean(furniture);
             out.writeBoolean(appearance != null);
             if (appearance != null) out.write(appearance);
+            out.writeInt(parts.length);
+            for (int part : parts) out.writeInt(part);
         });
     }
 }

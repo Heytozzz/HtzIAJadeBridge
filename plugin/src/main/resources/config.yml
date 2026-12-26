@@ -7,3 +7,8 @@ namespaces:
 # personalizado de la entidad o, en su defecto, el ID formateado.
 entities:
   "mi_pack:dragon_rojo": "Dragón Rojo"
+
+# Nombre de cada cultivo. Si no aparece aquí, se usa el nombre de lo que da
+# al cosecharlo.
+crops:
+  "mi_pack:tomate_crop": "Tomate"

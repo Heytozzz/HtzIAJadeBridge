@@ -29,6 +29,7 @@ import java.util.List;
 public final class HtzIAJadeBridge extends JavaPlugin implements Listener {
     private ItemsAdderApi itemsAdder;
     private List<byte[]> blockMessages = List.of();
+    private List<byte[]> cropMessages = List.of();
 
     @Override
     public void onEnable() {
@@ -87,6 +88,7 @@ public final class HtzIAJadeBridge extends JavaPlugin implements Listener {
         }
         if (failed > 1) getLogger().warning("Otros " + (failed - 1) + " bloques también fallaron.");
         blockMessages = Packets.blocks(entries);
+        cropMessages = Packets.crops(cropEntries());
         getLogger().info(entries.size() + " bloques custom preparados.");
         getServer().getOnlinePlayers().forEach(this::sendAll);
     }
@@ -94,12 +96,104 @@ public final class HtzIAJadeBridge extends JavaPlugin implements Listener {
     private byte[] blockEntry(String id, ItemsAdderApi.CustomBlockInfo block) {
         String name = nameJson(block.item(), block.name());
         byte[] icon = icon(block.item());
+        List<byte[]> tools = new ArrayList<>();
+        for (String rule : block.tools()) {
+            ItemStack tool = toolIcon(rule);
+            if (tool == null) continue;
+            byte[] toolIcon = icon(tool);
+            tools.add(Packets.entry(out -> {
+                out.writeUTF(rule);
+                out.write(toolIcon);
+            }));
+        }
         return Packets.entry(out -> {
             out.writeUTF(block.data().getAsString());
             out.writeUTF(name);
             out.writeUTF(label(id));
             out.write(icon);
+            out.writeInt(tools.size());
+            for (byte[] tool : tools) out.write(tool);
         });
+    }
+
+    /** Un ID de ItemsAdder, un material exacto o parte de su nombre, como PICKAXE. */
+    private ItemStack toolIcon(String rule) {
+        try {
+            var custom = rule.contains(":") ? itemsAdder.item(rule) : null;
+            if (custom != null) return custom.item();
+        } catch (ReflectiveOperationException e) {
+            getLogger().fine("Herramienta ignorada: " + e);
+        }
+        for (String prefix : List.of("", "WOODEN_", "IRON_")) {
+            Material material = Material.getMaterial(prefix + rule);
+            if (material != null && material.isItem()) return new ItemStack(material);
+        }
+        return null;
+    }
+
+    private List<byte[]> cropEntries() {
+        List<byte[]> entries = new ArrayList<>();
+        var plugin = getServer().getPluginManager().getPlugin("ItemsAdder");
+        if (plugin == null) return entries;
+        for (var crop : CropConfigs.load(plugin.getDataFolder().toPath(), getLogger()::warning)) {
+            try {
+                byte[] entry = cropEntry(crop);
+                if (entry != null) entries.add(entry);
+            } catch (Exception e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                getLogger().warning("No se pudo leer el cultivo " + crop.namespace() + ":" + crop.id() + ": " + cause);
+            }
+        }
+        return entries;
+    }
+
+    private byte[] cropEntry(CropConfigs.Crop crop) throws ReflectiveOperationException {
+        String id = crop.namespace() + ":" + crop.id();
+        // ItemsAdder descarta los cultivos cuya semilla no existe.
+        if (itemsAdder.item(crop.withNamespace(crop.config().getString("seed", ""))) == null) return null;
+
+        String product = crop.product();
+        var custom = itemsAdder.item(crop.withNamespace(product));
+        Material vanilla = custom == null ? Material.matchMaterial(product) : null;
+        ItemStack item = custom != null ? custom.item()
+                : new ItemStack(vanilla != null && vanilla.isItem() ? vanilla : Material.WHEAT_SEEDS);
+        String configured = getConfig().getString("crops." + id);
+        String name;
+        if (configured != null) name = GsonComponentSerializer.gson().serialize(parse(configured));
+        else if (custom != null) name = nameJson(item, custom.name());
+        else name = GsonComponentSerializer.gson().serialize(Component.translatable(item.translationKey()));
+
+        List<String> models = new ArrayList<>();
+        String prefix = crop.stageItemPrefix();
+        for (int age = 0; age <= crop.maxAge(); age++) {
+            var stage = prefix == null ? null : itemsAdder.item(prefix + age);
+            if (prefix != null && stage == null) return null;
+            models.add(stage == null ? crop.stageModel(age) + "#" : signature(stage.item()));
+        }
+        byte[] icon = icon(item);
+        return Packets.entry(out -> {
+            out.writeUTF(name);
+            out.writeUTF(label(id));
+            out.write(icon);
+            out.writeInt(models.size());
+            for (int age = 0; age < models.size(); age++) {
+                var hitbox = crop.hitbox(age);
+                out.writeUTF(models.get(age));
+                out.writeFloat(hitbox.width());
+                out.writeFloat(hitbox.height());
+                out.writeFloat(hitbox.length());
+            }
+        });
+    }
+
+    /** Aspecto de un ítem en una clave. Debe coincidir con BridgeData del mod. */
+    private static String signature(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        String model = meta != null && meta.hasItemModel()
+                ? meta.getItemModel().toString() : item.getType().getKey().toString();
+        List<Float> floats = meta != null && meta.hasCustomModelDataComponent()
+                ? meta.getCustomModelDataComponent().getFloats() : List.of();
+        return model + "#" + (floats.isEmpty() ? "" : floats.getFirst());
     }
 
     private byte[] icon(ItemStack item) {
@@ -149,6 +243,7 @@ public final class HtzIAJadeBridge extends JavaPlugin implements Listener {
     private void sendAll(Player player) {
         if (!listens(player)) return;
         blockMessages.forEach(m -> player.sendPluginMessage(this, Packets.CHANNEL, m));
+        cropMessages.forEach(m -> player.sendPluginMessage(this, Packets.CHANNEL, m));
         for (Entity entity : player.getWorld().getEntities()) {
             if (canBeCustom(entity) && entity.getTrackedBy().contains(player)) sendEntity(player, entity);
         }
@@ -164,20 +259,37 @@ public final class HtzIAJadeBridge extends JavaPlugin implements Listener {
             var furniture = itemsAdder.furniture(entity);
             String id = furniture != null ? furniture.id() : itemsAdder.entityId(entity);
             if (id == null) return;
+            // Los vehículos y mascotas suelen tener un ítem con su mismo ID, que trae el nombre.
+            var item = furniture == null ? itemsAdder.item(id) : null;
             String configured = getConfig().getString("entities." + id);
             String name;
             if (configured != null) {
                 name = GsonComponentSerializer.gson().serialize(parse(configured));
             } else if (furniture != null) {
                 name = nameJson(furniture.item(), furniture.name());
+            } else if (item != null && entity.customName() == null) {
+                name = nameJson(item.item(), item.name());
             } else {
                 name = GsonComponentSerializer.gson().serialize(mobName(entity, id));
             }
-            byte[] appearance = furniture == null ? null : icon(furniture.item());
+            byte[] appearance = furniture != null ? icon(furniture.item())
+                    : item != null ? icon(item.item()) : null;
+            int[] parts = furniture != null ? new int[0] : partIds(entity);
             player.sendPluginMessage(this, Packets.CHANNEL,
-                    Packets.entity(entity.getUniqueId(), name, label(id), appearance));
+                    Packets.entity(entity.getUniqueId(), name, label(id),
+                            furniture != null, appearance, parts));
         } catch (ReflectiveOperationException e) {
             getLogger().fine("Entidad ignorada: " + e);
+        }
+    }
+
+    /** Sin las piezas aún se puede mostrar el nombre, así que un fallo no es grave. */
+    private int[] partIds(Entity entity) {
+        try {
+            return itemsAdder.partIds(entity);
+        } catch (ReflectiveOperationException e) {
+            getLogger().fine("Modelo ignorado: " + e);
+            return new int[0];
         }
     }
 
