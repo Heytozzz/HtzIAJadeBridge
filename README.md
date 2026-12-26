@@ -27,6 +27,6 @@ Recarga con `/htzjade reload`.
 
 ## Limitaciones
 
-- No incluye muebles (furniture).
+- En un barrier se muestra el mueble más cercano (hasta 2,5 bloques).
 - Los bloques `TILE` (spawner) comparten estado y no se distinguen.
 - El apuntado a mobs usa la hitbox de la entidad base, no la forma del modelo.

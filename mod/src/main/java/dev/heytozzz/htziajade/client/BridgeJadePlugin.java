@@ -3,6 +3,9 @@ package dev.heytozzz.htziajade.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -46,13 +49,36 @@ public final class BridgeJadePlugin implements IWailaPlugin {
                 ? from.distanceToSqr(to) : from.distanceToSqr(hit.getLocation());
         Entity found = null;
         Vec3 point = null;
-        for (Entity entity : mc.level.entitiesForRendering()) {
-            if (!BridgeData.ENTITIES.containsKey(entity.getUUID())) continue;
-            Vec3 clip = entity.getBoundingBox().clip(from, to).orElse(null);
-            if (clip != null && from.distanceToSqr(clip) <= best) {
-                best = from.distanceToSqr(clip);
-                found = entity;
-                point = clip;
+
+        // Muebles sólidos: se mira el barrier, que oculta a la entidad.
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
+                && mc.level.getBlockState(blockHit.getBlockPos()).is(Blocks.BARRIER)) {
+            Vec3 center = Vec3.atCenterOf(blockHit.getBlockPos());
+            double nearest = 2.5 * 2.5;
+            for (Entity entity : mc.level.entitiesForRendering()) {
+                BridgeData.EntityInfo info = BridgeData.ENTITIES.get(entity.getUUID());
+                if (info == null || !info.furniture()) continue;
+                double distance = entity.position().distanceToSqr(center);
+                if (distance <= nearest) {
+                    nearest = distance;
+                    found = entity;
+                    point = hit.getLocation();
+                }
+            }
+        }
+
+        if (found == null) {
+            for (Entity entity : mc.level.entitiesForRendering()) {
+                if (!BridgeData.ENTITIES.containsKey(entity.getUUID())) continue;
+                AABB box = entity.getBoundingBox();
+                // Los item_display no tienen hitbox.
+                if (box.getSize() < 0.1) box = AABB.ofSize(entity.position(), 1, 1, 1);
+                Vec3 clip = box.clip(from, to).orElse(null);
+                if (clip != null && from.distanceToSqr(clip) <= best) {
+                    best = from.distanceToSqr(clip);
+                    found = entity;
+                    point = clip;
+                }
             }
         }
         if (found == null) return accessor;
@@ -70,15 +96,24 @@ public final class BridgeJadePlugin implements IWailaPlugin {
             BridgeData.BlockInfo info = BridgeData.BLOCKS.get(block.getBlockState());
             if (info == null) return;
             replace(tooltip, info.name(), info.label());
+            // Oculta instrumento y nota: el noteblock solo sirve de soporte.
+            tooltip.remove(JadeIds.MC_NOTE_BLOCK);
             if (tooltip.getIcon() != null) root.setIcon(JadeUI.item(info.icon()));
         } else if (accessor instanceof EntityAccessor entity) {
             BridgeData.EntityInfo info = BridgeData.ENTITIES.get(entity.getEntity().getUUID());
-            if (info != null) replace(tooltip, info.name(), info.label());
+            if (info == null) return;
+            replace(tooltip, info.name(), info.label());
+            if (info.furniture()) {
+                // Quita las líneas propias del armor stand o marco que sirve de base.
+                tooltip.remove(JadeIds.MC_ARMOR_STAND);
+                tooltip.remove(JadeIds.MC_ITEM_FRAME);
+                if (tooltip.getIcon() != null) root.setIcon(JadeUI.item(info.icon()));
+            }
         }
     }
 
-    private static void replace(ITooltip tooltip, String name, String label) {
-        tooltip.replace(JadeIds.CORE_OBJECT_NAME, IThemeHelper.get().title(Component.literal(name)));
+    private static void replace(ITooltip tooltip, Component name, String label) {
+        tooltip.replace(JadeIds.CORE_OBJECT_NAME, IThemeHelper.get().title(name));
         tooltip.replace(JadeIds.CORE_MOD_NAME, IThemeHelper.get().modName(Component.literal(label)));
     }
 }

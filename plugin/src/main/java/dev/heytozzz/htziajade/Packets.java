@@ -10,7 +10,7 @@ import java.util.UUID;
 /** Formato de red. Debe coincidir con BridgeData del mod. */
 final class Packets {
     static final String CHANNEL = "htziajade:data";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int BLOCKS = 0;
     private static final int ENTITY = 1;
     private static final int CHUNK_BYTES = 20_000;
@@ -60,7 +60,8 @@ final class Packets {
         return messages;
     }
 
-    static byte[] entity(UUID id, String name, String label) {
+    /** appearance es null en los mobs; en los muebles lleva el item del icono. */
+    static byte[] entity(UUID id, String name, String label, byte[] appearance) {
         return bytes(out -> {
             out.writeByte(VERSION);
             out.writeByte(ENTITY);
@@ -68,6 +69,8 @@ final class Packets {
             out.writeLong(id.getLeastSignificantBits());
             out.writeUTF(name);
             out.writeUTF(label);
+            out.writeBoolean(appearance != null);
+            if (appearance != null) out.write(appearance);
         });
     }
 }
