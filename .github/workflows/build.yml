@@ -1,0 +1,27 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - run: bash ./gradlew :plugin:build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: paper-plugin, path: plugin/build/libs/*.jar }
+
+  mod:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['26.2', '26.3', '26.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - run: bash ./gradlew :mod:build -Pmc=${{ matrix.mc }} --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: 'fabric-mod-${{ matrix.mc }}', path: mod/build/libs/*.jar }

@@ -1,0 +1,9 @@
+# Texto de la línea inferior de Jade según el namespace de ItemsAdder.
+# Si no aparece aquí, se usa el namespace.
+namespaces:
+  mi_pack: "Mi Pack"
+
+# Nombre de cada mob custom. Si no aparece aquí, se usa el nombre
+# personalizado de la entidad o, en su defecto, el ID formateado.
+entities:
+  "mi_pack:dragon_rojo": "Dragón Rojo"

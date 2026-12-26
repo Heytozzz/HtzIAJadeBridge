@@ -1,0 +1,13 @@
+name: HtzIAJadeBridge
+version: '${version}'
+main: dev.heytozzz.htziajade.HtzIAJadeBridge
+api-version: '26.2'
+depend: [ItemsAdder]
+commands:
+  htzjade:
+    description: Recarga HtzIAJadeBridge y reenvía los datos
+    usage: /htzjade reload
+    permission: htziajade.admin
+permissions:
+  htziajade.admin:
+    default: op

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "htziajadebridge",
+  "version": "${version}",
+  "name": "HtzIAJadeBridge",
+  "description": "Muestra en Jade los bloques y mobs custom de ItemsAdder.",
+  "authors": ["Heytozzz"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.heytozzz.htziajade.client.BridgeClient"],
+    "jade": ["dev.heytozzz.htziajade.client.BridgeJadePlugin"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~${mc}",
+    "fabric-api": "*",
+    "jade": "*"
+  }
+}
