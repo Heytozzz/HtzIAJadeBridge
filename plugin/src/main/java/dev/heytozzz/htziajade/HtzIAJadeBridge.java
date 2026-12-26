@@ -70,6 +70,8 @@ public final class HtzIAJadeBridge extends JavaPlugin implements Listener {
                     if (block == null) continue;
                     // Todos los bloques TILE comparten el estado del spawner: no se pueden distinguir.
                     if (block.data().getMaterial() == Material.SPAWNER) continue;
+                    // Los de tipo ENTITY usan un barrier: son muebles y se identifican por su entidad.
+                    if (block.data().getMaterial() == Material.BARRIER) continue;
                     entries.add(blockEntry(id, block));
                 } catch (Exception e) {
                     // Solo se detalla el primer fallo para no llenar la consola.

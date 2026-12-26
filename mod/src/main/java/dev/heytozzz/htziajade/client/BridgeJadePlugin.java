@@ -95,25 +95,30 @@ public final class BridgeJadePlugin implements IWailaPlugin {
         if (accessor instanceof BlockAccessor block) {
             BridgeData.BlockInfo info = BridgeData.BLOCKS.get(block.getBlockState());
             if (info == null) return;
-            replace(tooltip, info.name(), info.label());
             // Oculta instrumento y nota: el noteblock solo sirve de soporte.
             tooltip.remove(JadeIds.MC_NOTE_BLOCK);
+            replace(tooltip, info.name(), info.label());
             if (tooltip.getIcon() != null) root.setIcon(JadeUI.item(info.icon()));
         } else if (accessor instanceof EntityAccessor entity) {
             BridgeData.EntityInfo info = BridgeData.ENTITIES.get(entity.getEntity().getUUID());
             if (info == null) return;
-            replace(tooltip, info.name(), info.label());
             if (info.furniture()) {
                 // Quita las líneas propias del armor stand o marco que sirve de base.
                 tooltip.remove(JadeIds.MC_ARMOR_STAND);
                 tooltip.remove(JadeIds.MC_ITEM_FRAME);
                 if (tooltip.getIcon() != null) root.setIcon(JadeUI.item(info.icon()));
             }
+            replace(tooltip, info.name(), info.label());
         }
     }
 
+    /**
+     * Debe ser el último cambio del tooltip, y el nombre va al final: en Jade,
+     * un remove o replace que no encuentra su línea anula el aviso de recalcular
+     * el tamaño, y las líneas nuevas no se dibujan bien.
+     */
     private static void replace(ITooltip tooltip, Component name, String label) {
-        tooltip.replace(JadeIds.CORE_OBJECT_NAME, IThemeHelper.get().title(name));
         tooltip.replace(JadeIds.CORE_MOD_NAME, IThemeHelper.get().modName(Component.literal(label)));
+        tooltip.replace(JadeIds.CORE_OBJECT_NAME, IThemeHelper.get().title(name));
     }
 }

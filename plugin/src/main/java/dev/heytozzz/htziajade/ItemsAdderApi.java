@@ -11,8 +11,8 @@ import java.util.Set;
 final class ItemsAdderApi {
     private static final String PKG = "dev.lone.itemsadder.api.";
 
-    private final Method ids, stack, displayName, itemStack, block, blockData, entity, entityId,
-            isBlock, isFurniture, furniture, furnitureId, furnitureName, furnitureItem;
+    private final Method ids, stack, displayName, itemStack, blockData, entity, entityId,
+            furniture, furnitureId, furnitureName, furnitureItem;
 
     ItemsAdderApi() throws ReflectiveOperationException {
         Class<?> customStack = Class.forName(PKG + "CustomStack");
@@ -22,12 +22,9 @@ final class ItemsAdderApi {
         stack = customStack.getMethod("getInstance", String.class);
         displayName = customStack.getMethod("getDisplayName");
         itemStack = customStack.getMethod("getItemStack");
-        block = customBlock.getMethod("getInstance", String.class);
-        blockData = customBlock.getMethod("getBaseBlockData");
+        blockData = customBlock.getMethod("getBaseBlockData", String.class);
         entity = customEntity.getMethod("byAlreadySpawned", Entity.class);
         entityId = customEntity.getMethod("getNamespacedID");
-        isBlock = customStack.getMethod("isBlock");
-        isFurniture = customStack.getMethod("isFurniture", ItemStack.class);
         Class<?> customFurniture = Class.forName(PKG + "CustomFurniture");
         furniture = customFurniture.getMethod("byAlreadySpawned", Entity.class);
         furnitureId = customFurniture.getMethod("getNamespacedID");
@@ -48,20 +45,21 @@ final class ItemsAdderApi {
                 (ItemStack) furnitureItem.invoke(found));
     }
 
+    /** Todos los IDs, incluidos ítems y muebles. */
     @SuppressWarnings("unchecked")
     Set<String> ids() throws ReflectiveOperationException {
         return (Set<String>) ids.invoke(null);
     }
 
-    /** Devuelve null si el ID no es un bloque. */
+    /**
+     * Devuelve null si el ID no es un bloque o no tiene un estado propio.
+     * No usa CustomBlock.getInstance porque lanza un error con ítems y muebles.
+     */
     CustomBlockInfo block(String id) throws ReflectiveOperationException {
-        Object customBlock = block.invoke(null, id);
-        if (customBlock == null) return null;
-        Object customStack = stack.invoke(null, id);
-        if (customStack == null || !(boolean) isBlock.invoke(customStack)) return null;
-        if ((boolean) isFurniture.invoke(null, (ItemStack) itemStack.invoke(customStack))) return null;
-        BlockData data = (BlockData) blockData.invoke(customBlock);
+        BlockData data = (BlockData) blockData.invoke(null, id);
         if (data == null) return null;
+        Object customStack = stack.invoke(null, id);
+        if (customStack == null) return null;
         return new CustomBlockInfo(data,
                 (String) displayName.invoke(customStack),
                 (ItemStack) itemStack.invoke(customStack));
