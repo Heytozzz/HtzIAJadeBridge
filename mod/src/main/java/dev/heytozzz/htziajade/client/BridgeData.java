@@ -3,7 +3,7 @@ package dev.heytozzz.htziajade.client;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -89,7 +89,7 @@ final class BridgeData {
                 .orElse(Component.literal("?"));
         // Claves escritas como texto plano, sin formato <lang:...>.
         String text = name.getString();
-        return I18n.exists(text) ? Component.translatable(text).withStyle(name.getStyle()) : name;
+        return Language.getInstance().has(text) ? Component.translatable(text).withStyle(name.getStyle()) : name;
     }
 
     private static ItemStack readIcon(DataInputStream in) throws IOException {
